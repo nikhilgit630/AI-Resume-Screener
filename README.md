@@ -121,75 +121,12 @@ make sure each step works before moving on.
 
 ## 5. Deploy to Google Cloud Run
 
-Region `asia-south1` is Mumbai. Replace `PROJECT_ID` with yours.
+Full step-by-step guide (Windows PowerShell): **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
-### a) One-time setup
-
-```bash
-gcloud auth login
-gcloud config set project PROJECT_ID
-gcloud config set run/region asia-south1
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
-  artifactregistry.googleapis.com secretmanager.googleapis.com aiplatform.googleapis.com
-```
-
-**Budget alert first:** Billing > Budgets & alerts > create one at ₹500/month. This is the
-single best habit for a learning project.
-
-### b) Database (Supabase)
-
-In Supabase: Project Settings > Database > **Connection pooler**, transaction mode (port 6543).
-Copy that URL. Run migrations once from your laptop:
-
-```bash
-DATABASE_URL='postgresql://postgres.xxxx:PASS@aws-0-ap-south-1.pooler.supabase.com:6543/postgres' \
-  python manage.py migrate
-DATABASE_URL='...same...' python manage.py createsuperuser
-```
-
-### c) Secrets (never put them in the image or in git)
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(50))" | \
-  gcloud secrets create django-secret-key --data-file=-
-printf '%s' 'postgresql://...pooler url...' | gcloud secrets create database-url --data-file=-
-
-# Let Cloud Run's service account read them
-SA=$(gcloud projects describe PROJECT_ID --format='value(projectNumber)')-compute@developer.gserviceaccount.com
-for s in django-secret-key database-url; do
-  gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
-done
-# Let it call Gemini through Vertex AI (no API key needed on GCP)
-gcloud projects add-iam-policy-binding PROJECT_ID --member=serviceAccount:$SA --role=roles/aiplatform.user
-```
-
-### d) Deploy
-
-```bash
-gcloud run deploy resume-screener --source . \
-  --allow-unauthenticated \
-  --min-instances 0 --max-instances 2 --memory 512Mi \
-  --set-secrets SECRET_KEY=django-secret-key:latest,DATABASE_URL=database-url:latest \
-  --set-env-vars DEBUG=0,GEMINI_USE_VERTEX=1,GOOGLE_CLOUD_PROJECT=PROJECT_ID,GOOGLE_CLOUD_LOCATION=global
-```
-
-`--source .` uploads the folder, Cloud Build builds the Dockerfile, and Cloud Run runs it.
-When it finishes it prints a URL like `https://resume-screener-xxxx.a.run.app`. Add that host:
-
-```bash
-URL=https://resume-screener-xxxx.a.run.app
-gcloud run services update resume-screener \
-  --update-env-vars ALLOWED_HOSTS=${URL#https://},CSRF_TRUSTED_ORIGINS=$URL
-```
-
-`min-instances 0` means it scales to zero when idle, so you pay nothing when nobody's using it.
-The trade-off is a few seconds' cold start on the first request.
-
-### e) What it should cost
-
-For a learning project, roughly **₹0/month** if you stay within free tiers: Cloud Run's free
-monthly allowance, Supabase's free plan (it pauses after a week of no activity), and light Gemini
-use. Check the current Gemini pricing page before running big batches. The budget alert catches surprises.
+The short version: Supabase pooler URL, Gemini key and Django secret go into **Secret Manager**;
+the app runs as its own **service account** that can read only those secrets; then one command
+builds the Dockerfile with **Cloud Build** and runs it on **Cloud Run** in Mumbai (`asia-south1`),
+scaled to zero when idle.
 
 ---
 

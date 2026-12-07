@@ -1,0 +1,12 @@
+# Files NOT uploaded by `gcloud run deploy --source .`
+# (Without this file gcloud falls back to .gitignore. Being explicit is safer: .env holds secrets.)
+.gcloudignore
+.git
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+db.sqlite3
+staticfiles/
