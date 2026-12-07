@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Resume Screener{% endblock %}</title>
+  <style>
+    :root { --fg:#1d2433; --muted:#667085; --line:#e4e7ec; --accent:#3b5bdb; --ok:#2b8a3e; --bad:#c92a2a; }
+    * { box-sizing: border-box; }
+    body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); margin: 0; background: #f8f9fb; }
+    header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 20px; align-items: center; }
+    header a { color: var(--fg); text-decoration: none; } header .brand { font-weight: 700; margin-right: auto; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 24px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    input[type=text], input[type=password], textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font: inherit; cursor: pointer; }
+    button.link { background: none; color: var(--bad); padding: 0; }
+    table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; margin: 2px 2px 0 0; background: #edf2ff; }
+    .tag.miss { background: #fff5f5; color: var(--bad); }
+    .score { font-size: 22px; font-weight: 700; }
+    .msg { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; background: #ebfbee; }
+    .msg.error { background: #fff5f5; color: var(--bad); }
+    code { background: #f1f3f5; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+    p label, form label { display: block; font-weight: 600; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="{% url 'dashboard' %}">📄 Resume Screener</a>
+    {% if user.is_authenticated %}
+      <a href="{% url 'dashboard' %}">Jobs</a>
+      <a href="{% url 'api_keys' %}">API keys</a>
+      <form method="post" action="{% url 'logout' %}" style="margin:0">{% csrf_token %}<button class="link">Log out</button></form>
+    {% endif %}
+  </header>
+  <main>
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

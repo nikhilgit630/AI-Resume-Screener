@@ -1,0 +1,26 @@
+{% extends "screener/base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Your jobs</h2>
+  {% if jobs %}
+  <table>
+    <tr><th>Title</th><th>Required skills</th><th>Resumes</th><th>Created</th></tr>
+    {% for job in jobs %}
+    <tr>
+      <td><a href="{% url 'job_detail' job.pk %}">{{ job.title }}</a></td>
+      <td>{% for s in job.requirements.required_skills %}<span class="tag">{{ s }}</span>{% endfor %}</td>
+      <td>{{ job.resumes.count }}</td>
+      <td class="muted">{{ job.created_at|date:"d M Y" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No jobs yet. Create one below.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>New job</h2>
+  <form method="post">{% csrf_token %}
+    {{ form.as_p }}
+    <button>Create job</button>
+  </form>
+</div>
+{% endblock %}

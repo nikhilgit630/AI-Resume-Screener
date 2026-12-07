@@ -1,0 +1,17 @@
+Backend Engineer (Python/Django) - Bengaluru / Remote
+
+We're hiring a backend engineer with 3+ years of experience to build our hiring platform APIs.
+
+Must have:
+- Python and Django (Django REST Framework)
+- PostgreSQL
+- Docker
+- Building and documenting REST APIs
+- Git
+
+Nice to have:
+- Google Cloud (Cloud Run) or AWS
+- Celery / Redis
+- Experience with LLM APIs
+
+Education: B.Tech / B.E. in Computer Science or similar.

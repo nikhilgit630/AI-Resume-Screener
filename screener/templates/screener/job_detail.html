@@ -1,0 +1,39 @@
+{% extends "screener/base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ job.title }}</h2>
+  <p class="muted">
+    Required: {% for s in job.requirements.required_skills %}<span class="tag">{{ s }}</span>{% empty %}none found{% endfor %}<br>
+    Nice to have: {% for s in job.requirements.nice_to_have_skills %}<span class="tag">{{ s }}</span>{% empty %}none{% endfor %}<br>
+    Min experience: {{ job.requirements.min_years_experience|default:0 }} years
+  </p>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <label>Upload resumes (PDF, DOCX or TXT, up to 20 at once)</label>
+    <input type="file" name="files" multiple accept=".pdf,.docx,.txt" required>
+    <button>Upload &amp; score</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Ranked candidates</h2>
+  {% if resumes %}
+  <table>
+    <tr><th>Score</th><th>Candidate</th><th>Skills</th><th>Why</th></tr>
+    {% for r in resumes %}
+    <tr>
+      {% if r.status == "done" %}
+      <td><div class="score">{{ r.score|floatformat:0 }}</div>
+        <div class="muted">skills {{ r.skill_score|floatformat:0 }} · sim {{ r.similarity_score|floatformat:0 }} · exp {{ r.experience_score|floatformat:0 }}</div></td>
+      <td><strong>{{ r.profile.name|default:r.filename }}</strong><br>
+        <span class="muted">{{ r.profile.current_title }} {% if r.profile.years_experience %}· {{ r.profile.years_experience }} yrs{% endif %}<br>{{ r.filename }}</span></td>
+      <td>{% for s in r.matched_skills %}<span class="tag">{{ s }}</span>{% endfor %}
+          {% for s in r.missing_skills %}<span class="tag miss">✗ {{ s }}</span>{% endfor %}</td>
+      <td class="muted">{% for reason in r.reasons %}• {{ reason }}<br>{% endfor %}</td>
+      {% else %}
+      <td>—</td><td>{{ r.filename }}</td><td colspan="2" class="muted">Failed: {{ r.error }}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No resumes yet.</p>{% endif %}
+</div>
+{% endblock %}

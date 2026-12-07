@@ -1,0 +1,24 @@
+{% extends "screener/base.html" %}
+{% block content %}
+{% if new_key %}
+<div class="card" style="border-color:var(--ok)">
+  <strong>Your new API key. Copy it now, it won't be shown again:</strong>
+  <p><code>{{ new_key }}</code></p>
+  <p class="muted">Use it like: <code>curl -H "Authorization: Api-Key {{ new_key }}" {{ request.scheme }}://{{ request.get_host }}/api/jobs/</code></p>
+</div>
+{% endif %}
+<div class="card">
+  <h2>API keys</h2>
+  <table>
+    <tr><th>Name</th><th>Prefix</th><th>Last used</th><th></th></tr>
+    {% for k in keys %}
+    <tr><td>{{ k.name }}</td><td><code>{{ k.prefix }}…</code></td><td class="muted">{{ k.last_used_at|default:"never" }}</td>
+      <td><form method="post">{% csrf_token %}<button class="link" name="revoke" value="{{ k.pk }}">Revoke</button></form></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">No keys yet.</td></tr>{% endfor %}
+  </table>
+  <form method="post" style="margin-top:16px;display:flex;gap:8px">{% csrf_token %}
+    <input type="text" name="name" placeholder="Key name, e.g. my-script">
+    <button>Create key</button>
+  </form>
+</div>
+{% endblock %}

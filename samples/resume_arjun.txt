@@ -1,0 +1,10 @@
+Arjun Mehta
+arjun.m@example.com | Delhi
+
+Software Developer at EduApps (2023 - present)
+- Node.js and Express backend, MongoDB
+- Some Python scripting for data cleanup with pandas
+- Git, Docker basics
+
+1.5 years experience. B.Sc Computer Science, Delhi University (2023)
+Skills: JavaScript, Node.js, Express, MongoDB, Python, Git, Docker

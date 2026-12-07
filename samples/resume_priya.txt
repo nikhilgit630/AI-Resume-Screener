@@ -1,0 +1,13 @@
+Priya Sharma
+priya.sharma@example.com | Pune
+
+Senior Software Engineer at FinStack (2021 - present)
+- Built REST APIs in Python, Django and Django REST Framework serving 2M requests/day
+- Designed PostgreSQL schemas, tuned slow queries, set up Redis caching and Celery workers
+- Containerised services with Docker and deployed on GCP Cloud Run
+
+Software Engineer at ShopKart (2019 - 2021)
+- Flask microservices, MySQL, Git, CI/CD with GitHub Actions
+
+5 years experience. B.Tech Computer Science, VIT Vellore (2019)
+Skills: Python, Django, DRF, PostgreSQL, Redis, Celery, Docker, GCP, Git, REST, LLM APIs (Gemini)

@@ -1,0 +1,10 @@
+{% extends "screener/base.html" %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:60px auto">
+  <h2>Log in</h2>
+  <form method="post">{% csrf_token %}
+    {{ form.as_p }}
+    <button>Log in</button>
+  </form>
+</div>
+{% endblock %}
