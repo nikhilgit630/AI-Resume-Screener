@@ -1,5 +1,8 @@
 # Deploy to Google Cloud Run (step by step, Windows PowerShell)
 
+> Easier option: [DEPLOY_CLOUD_SHELL.md](DEPLOY_CLOUD_SHELL.md) does the same from your browser
+> with nothing to install. Use this guide only if you want gcloud on your own Windows machine.
+
 Every command below runs in **PowerShell**, from the repo folder, with your venv active.
 Replace `YOUR_PROJECT_ID` once in step 1 and the rest uses `$P`.
 
