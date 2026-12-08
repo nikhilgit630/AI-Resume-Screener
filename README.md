@@ -121,7 +121,8 @@ make sure each step works before moving on.
 
 ## 5. Deploy to Google Cloud Run
 
-Full step-by-step guide (Windows PowerShell): **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+Step-by-step guide: **[docs/DEPLOY_CLOUD_SHELL.md](docs/DEPLOY_CLOUD_SHELL.md)** (recommended: runs in your
+browser, nothing to install). Prefer your own Windows machine? Use [docs/DEPLOY.md](docs/DEPLOY.md) (PowerShell).
 
 The short version: Supabase pooler URL, Gemini key and Django secret go into **Secret Manager**;
 the app runs as its own **service account** that can read only those secrets; then one command
