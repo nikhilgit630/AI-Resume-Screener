@@ -107,6 +107,11 @@ Supabase.
 ```bash
 docker build -t resume-screener .
 
+# Load the DB URL from Secret Manager (Cloud Shell forgets variables when it disconnects)
+DB_URL=$(gcloud secrets versions access latest --secret=database-url)
+GEMINI_KEY=$(gcloud secrets versions access latest --secret=gemini-api-key)
+echo ${DB_URL:0:25}    # should print postgresql://postgres.xxx
+
 # Create the tables in Supabase
 docker run --rm -e SECRET_KEY=tmp -e DATABASE_URL="$DB_URL" resume-screener \
   python manage.py migrate
@@ -134,6 +139,7 @@ log in and try a job. Press `Ctrl+C` to stop it.
 ## Step 7. Deploy
 
 ```bash
+SA="resume-screener@$(gcloud config get-value project).iam.gserviceaccount.com"
 gcloud run deploy resume-screener --source . \
   --service-account "$SA" \
   --allow-unauthenticated \
