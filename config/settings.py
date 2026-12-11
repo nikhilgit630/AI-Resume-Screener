@@ -81,9 +81,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 # connection to every transaction, so:
 #   * CONN_MAX_AGE=0  -> don't keep connections open between requests
 #   * DISABLE_SERVER_SIDE_CURSORS -> server-side cursors break under PgBouncer
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if not DATABASE_URL and "DATABASE_URL" in os.environ and not DEBUG:
+    # Set but empty, e.g. `-e DATABASE_URL="$DB_URL"` when $DB_URL was never loaded.
+    # Fail loudly in production instead of silently using a throwaway SQLite file.
+    raise RuntimeError("DATABASE_URL is set but empty. Did you forget to load it?")
+
 DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    "default": dj_database_url.parse(
+        DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=0,
     )
 }

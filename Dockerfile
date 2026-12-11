@@ -23,5 +23,5 @@ USER appuser
 
 # Cloud Run tells us which port to listen on via $PORT (default 8080).
 # 1 worker + threads suits Cloud Run's small instances; timeout 300s covers a batch of slow AI calls.
-CMD exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8080} \
-    --workers 1 --threads 8 --timeout 300
+# JSON form + `exec` lets gunicorn receive stop signals directly; `sh -c` expands $PORT.
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8080} --workers 1 --threads 8 --timeout 300"]
