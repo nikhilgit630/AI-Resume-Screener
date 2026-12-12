@@ -125,7 +125,7 @@ docker run --rm -it -e SECRET_KEY=tmp -e DATABASE_URL="$DB_URL" resume-screener 
 
 ```bash
 docker run --rm -p 8080:8080 -e SECRET_KEY=tmp -e DATABASE_URL="$DB_URL" -e GEMINI_API_KEY="$GEMINI_KEY" \
-  -e ALLOWED_HOSTS=.cloudshell.dev -e CSRF_TRUSTED_ORIGINS="https://*.cloudshell.dev" resume-screener
+  -e ALLOWED_HOSTS="127.0.0.1,localhost,.cloudshell.dev" -e CSRF_TRUSTED_ORIGINS="https://*.cloudshell.dev" resume-screener
 ```
 
 Click **Web Preview** (the eye-shaped icon at the top of Cloud Shell) → **Preview on port 8080**,
