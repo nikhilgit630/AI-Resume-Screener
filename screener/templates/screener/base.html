@@ -30,6 +30,8 @@
 <body>
   <header>
     <a class="brand" href="{% url 'dashboard' %}">📄 Resume Screener</a>
+    <span class="tag {% if ai_mode != 'gemini' %}miss{% endif %}" title="Which AI backend is active">
+      AI: {% if ai_mode == "gemini" %}Gemini · {{ ai_model }}{% else %}FAKE mode (no Gemini key){% endif %}</span>
     {% if user.is_authenticated %}
       <a href="{% url 'dashboard' %}">Jobs</a>
       <a href="{% url 'api_keys' %}">API keys</a>

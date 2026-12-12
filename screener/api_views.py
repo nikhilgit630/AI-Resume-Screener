@@ -1,5 +1,5 @@
 """Public REST API (Django REST Framework)."""
-from django.shortcuts import get_object_or_404
+from django.conf import settings
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -14,7 +14,7 @@ from .serializers import JobSerializer, ResumeSerializer, UploadSerializer
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health(request):
-    return Response({"status": "ok"})
+    return Response({"status": "ok", "ai_mode": settings.AI_MODE})
 
 
 class JobViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
