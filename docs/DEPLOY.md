@@ -96,7 +96,18 @@ docker run --rm -p 8080:8080 -e DEBUG=1 -e SECRET_KEY=tmp `
   -e ALLOWED_HOSTS="localhost,127.0.0.1" resume-screener
 ```
 
-Open http://localhost:8080 and check that the header badge says **AI: Gemini**. Stop it with `Ctrl+C`.
+Type it as **one line** if you're not pasting it: a backtick only continues a command when it's the
+last character on a line.
+
+The start-up log must show both of these. If it says FAKE or SQLite instead, `$DB_URL` /
+`$GEMINI_KEY` are empty in this window, so run Part B again:
+
+```
+AI mode: gemini (model=gemini-3.5-flash-lite, ...)
+Database: PostgreSQL at aws-...pooler.supabase.com:6543
+```
+
+Open http://localhost:8080 and check that the header badge says **AI: Gemini**. Stop it with `Ctrl+C` (once).
 
 > ⚠️ This uses the **real Supabase database**, so anything you create here also shows up in the
 > deployed app. That's fine for a learning project.
@@ -127,7 +138,7 @@ The first push uploads about 200 MB. Later pushes only upload changed layers.
 First deploy (all the settings):
 
 ```powershell
-gcloud run deploy resume-screener --image "$REPO/app:$TAG" `
+gcloud run deploy ai-resume-screener --image "$REPO/app:$TAG" `
   --service-account $SA `
   --allow-unauthenticated `
   --min-instances 0 --max-instances 2 `
@@ -136,21 +147,24 @@ gcloud run deploy resume-screener --image "$REPO/app:$TAG" `
   --set-env-vars "DEBUG=0,ALLOWED_HOSTS=.run.app,CSRF_TRUSTED_ORIGINS=https://*.run.app"
 ```
 
-It prints `Service URL: https://resume-screener-….run.app`. Open it and log in.
+> The service name (`ai-resume-screener`) becomes your URL:
+> `https://ai-resume-screener-<project-number>.asia-south1.run.app`.
+
+It prints `Service URL: https://ai-resume-screener-…run.app`. Open it and log in.
 
 ```powershell
-$URL = gcloud run services describe resume-screener --format "value(status.url)"
+$URL = gcloud run services describe ai-resume-screener --format "value(status.url)"
 curl.exe "$URL/api/health/"          # {"status":"ok","ai_mode":"gemini"}
 ```
 
 Later deploys only need the new image. The other settings are remembered:
 
 ```powershell
-gcloud run deploy resume-screener --image "$REPO/app:$TAG"
+gcloud run deploy ai-resume-screener --image "$REPO/app:$TAG"
 ```
 
 > **Learn:** every deploy creates a new **revision**. If a deploy breaks something, roll back in
-> the Console: Cloud Run → resume-screener → **Revisions** → pick the previous one → **Manage traffic**.
+> the Console: Cloud Run → ai-resume-screener → **Revisions** → pick the previous one → **Manage traffic**.
 
 ---
 
@@ -162,10 +176,10 @@ docker build -t resume-screener .
 # (test with C2 if you like)
 $TAG = git rev-parse --short HEAD
 docker tag resume-screener "$REPO/app:$TAG"; docker push "$REPO/app:$TAG"
-gcloud run deploy resume-screener --image "$REPO/app:$TAG"
+gcloud run deploy ai-resume-screener --image "$REPO/app:$TAG"
 ```
 
-If your internet upload is slow, skip build and push and run `gcloud run deploy resume-screener --source .`
+If your internet upload is slow, skip build and push and run `gcloud run deploy ai-resume-screener --source .`
 instead. That uploads only the code (about 100 KB) and Cloud Build builds it in Mumbai.
 
 ## Where to see everything in the browser
@@ -173,9 +187,9 @@ instead. That uploads only the code (about 100 KB) and Cloud Build builds it in 
 | What | Console location |
 |---|---|
 | Your pushed images | **Artifact Registry → resume-screener → app** |
-| Running service, URL, revisions | **Cloud Run → resume-screener** |
-| Env vars and secrets in use | Cloud Run → resume-screener → **Revisions** → **Variables & Secrets** |
-| App logs | Cloud Run → resume-screener → **Logs** (or `gcloud run services logs read resume-screener --limit 50`) |
+| Running service, URL, revisions | **Cloud Run → ai-resume-screener** |
+| Env vars and secrets in use | Cloud Run → ai-resume-screener → **Revisions** → **Variables & Secrets** |
+| App logs | Cloud Run → ai-resume-screener → **Logs** (or `gcloud run services logs read ai-resume-screener --limit 50`) |
 | Secret values | **Secret Manager** → secret → version → **⋮ → View secret value** |
 
 ## If something goes wrong
@@ -185,8 +199,8 @@ instead. That uploads only the code (about 100 KB) and Cloud Build builds it in 
 | `docker push` says `denied` or `unauthenticated` | Run `gcloud auth configure-docker asia-south1-docker.pkg.dev` again |
 | `docker push` says the repository isn't found | Step A3 `repositories create` was skipped, or `$REPO` is empty (run Part B) |
 | `Permission denied on secret` | `gcloud secrets add-iam-policy-binding <secret> --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor` |
-| Page shows **Bad Request (400)** | Wrong `ALLOWED_HOSTS`. Check with `gcloud run services describe resume-screener` |
-| **Server Error (500)** | `gcloud run services logs read resume-screener --limit 50` |
+| Page shows **Bad Request (400)** | Wrong `ALLOWED_HOSTS`. Check with `gcloud run services describe ai-resume-screener` |
+| **Server Error (500)** | `gcloud run services logs read ai-resume-screener --limit 50` |
 | `exec format error` in Cloud Run logs | The image was built for ARM. Rebuild with `docker build --platform linux/amd64 -t resume-screener .` |
 
 ## Cost

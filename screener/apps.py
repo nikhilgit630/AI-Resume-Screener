@@ -14,3 +14,9 @@ class ScreenerConfig(AppConfig):
                                              settings.GEMINI_MODEL, settings.GEMINI_EMBED_MODEL)
         else:
             logging.getLogger(__name__).warning("AI mode: FAKE (no GEMINI_API_KEY set) - keyword matcher only")
+
+        db = settings.DATABASES["default"]
+        if db["ENGINE"].endswith("sqlite3"):
+            logging.getLogger(__name__).warning("Database: SQLite file (DATABASE_URL not set)")
+        else:
+            logging.getLogger(__name__).info("Database: PostgreSQL at %s:%s", db.get("HOST"), db.get("PORT"))
