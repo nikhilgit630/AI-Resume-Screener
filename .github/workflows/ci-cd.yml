@@ -1,0 +1,98 @@
+# CI/CD for the AI Resume Screener.
+#
+#   CI  (job "test"):   every push and pull request -> install deps, run Django checks + tests.
+#   CD  (job "deploy"): only on push to main, and only if "test" passed ->
+#                       build Docker image -> push to Artifact Registry -> migrate DB -> deploy to Cloud Run.
+#
+# GitHub logs in to Google Cloud with Workload Identity Federation (no JSON key stored anywhere).
+# One-time Google Cloud setup for that: docs/CICD.md
+
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:   # adds a "Run workflow" button in the Actions tab
+
+env:
+  PROJECT_ID: gen-lang-client-0348434112
+  REGION: asia-south1
+  SERVICE: ai-resume-screener
+  IMAGE: asia-south1-docker.pkg.dev/gen-lang-client-0348434112/resume-screener/app
+  # Not secrets: these only say WHICH identity to use. Only this repo is allowed to use it (see docs/CICD.md).
+  WIF_PROVIDER: projects/911324215433/locations/global/workloadIdentityPools/github/providers/github-provider
+  DEPLOY_SA: github-deployer@gen-lang-client-0348434112.iam.gserviceaccount.com
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      AI_MODE: fake        # offline keyword matcher: no Gemini key, no cost
+      DEBUG: "1"
+      SECRET_KEY: ci-only  # no DATABASE_URL -> tests use a throwaway SQLite DB
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"   # same as the Dockerfile
+          cache: pip               # reuses downloaded packages between runs
+
+      - run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: No missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python manage.py test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-production   # never run two deploys at once
+    permissions:
+      contents: read
+      id-token: write   # lets the job ask GitHub for an OIDC token that Google trusts
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Log in to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build image
+        run: |
+          TAG="${GITHUB_SHA::7}"   # short git commit, same tag style as the laptop deploy
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE:$TAG" .
+
+      - name: Push image to Artifact Registry
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE:$TAG"
+
+      - name: Apply database migrations
+        run: |
+          DB_URL="$(gcloud secrets versions access latest --secret=database-url --project "$PROJECT_ID")"
+          echo "::add-mask::$DB_URL"   # hide it if anything ever prints it
+          docker run --rm -e SECRET_KEY=migrate-only -e DATABASE_URL="$DB_URL" "$IMAGE:$TAG" \
+            python manage.py migrate --noinput
+
+      - name: Deploy to Cloud Run
+        run: |
+          # Only the image changes. Secrets, env vars, service account etc. are kept from the last revision.
+          gcloud run deploy "$SERVICE" --image "$IMAGE:$TAG" --region "$REGION" --project "$PROJECT_ID" --quiet
+
+      - name: Smoke test
+        run: |
+          URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)')"
+          echo "Deployed to $URL"
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 "$URL/api/health/"
