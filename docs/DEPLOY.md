@@ -96,7 +96,18 @@ docker run --rm -p 8080:8080 -e DEBUG=1 -e SECRET_KEY=tmp `
   -e ALLOWED_HOSTS="localhost,127.0.0.1" resume-screener
 ```
 
-Open http://localhost:8080 and check that the header badge says **AI: Gemini**. Stop it with `Ctrl+C`.
+Type it as **one line** if you're not pasting it: a backtick only continues a command when it's the
+last character on a line.
+
+The start-up log must show both of these. If it says FAKE or SQLite instead, `$DB_URL` /
+`$GEMINI_KEY` are empty in this window, so run Part B again:
+
+```
+AI mode: gemini (model=gemini-3.5-flash-lite, ...)
+Database: PostgreSQL at aws-...pooler.supabase.com:6543
+```
+
+Open http://localhost:8080 and check that the header badge says **AI: Gemini**. Stop it with `Ctrl+C` (once).
 
 > ⚠️ This uses the **real Supabase database**, so anything you create here also shows up in the
 > deployed app. That's fine for a learning project.
