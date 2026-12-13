@@ -1,0 +1,214 @@
+{
+  "info": {
+    "name": "AI Resume Screener",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "1) Set collection variables: gemini_key, api_key, base_url.\n2) Run '1. Gemini key check' to confirm your Gemini key works.\n3) Run '2. App API' requests in order.\n\nPut secrets ONLY in the 'Current value' column so they are never exported or synced."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "api_key",
+      "value": ""
+    },
+    {
+      "key": "gemini_key",
+      "value": ""
+    },
+    {
+      "key": "gemini_model",
+      "value": "gemini-3.5-flash-lite"
+    },
+    {
+      "key": "job_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Gemini key check (talks to Google directly)",
+      "item": [
+        {
+          "name": "List models (is the key valid?)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-goog-api-key",
+                "value": "{{gemini_key}}"
+              }
+            ],
+            "url": "https://generativelanguage.googleapis.com/v1beta/models",
+            "description": "200 + a list of models = key works. 400 API_KEY_INVALID = wrong key. 403 = API not enabled / billing."
+          }
+        },
+        {
+          "name": "Generate text",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-goog-api-key",
+                "value": "{{gemini_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "https://generativelanguage.googleapis.com/v1beta/models/{{gemini_model}}:generateContent",
+            "description": "Proves the exact model the app uses works with your key. 429 = quota/rate limit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Reply with one word: hello\"\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Embedding",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-goog-api-key",
+                "value": "{{gemini_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+            "description": "Returns a long list of numbers: that's the vector used for similarity scoring.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": {\n    \"parts\": [\n      {\n        \"text\": \"Python Django developer\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. App API (your Django app)",
+      "item": [
+        {
+          "name": "Health (no auth)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/health/",
+            "description": "Should return ai_mode: gemini."
+          }
+        },
+        {
+          "name": "Create job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Api-Key {{api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/jobs/",
+            "description": "Saves the new job's id into {{job_id}} automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Backend Engineer\",\n  \"description\": \"3+ years Python and Django (DRF), PostgreSQL, Docker, REST APIs, Git. Nice to have: GCP Cloud Run, Celery, Redis, LLM APIs.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('job_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Api-Key {{api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/jobs/",
+            "description": ""
+          }
+        },
+        {
+          "name": "Upload resumes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Api-Key {{api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/jobs/{{job_id}}/resumes/",
+            "description": "Body > form-data: pick files for each 'files' row (e.g. samples/resume_*.txt or your PDFs). Add more rows for more files.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Shortlist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Api-Key {{api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/jobs/{{job_id}}/shortlist/?top=10&min_score=0",
+            "description": ""
+          }
+        }
+      ]
+    }
+  ]
+}

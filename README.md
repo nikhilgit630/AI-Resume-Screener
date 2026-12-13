@@ -73,6 +73,10 @@ curl -H "Authorization: Api-Key $KEY" "http://127.0.0.1:8000/api/jobs/1/shortlis
 
 Tip: open `/api/jobs/` in the browser while logged in. DRF gives you a clickable API explorer.
 
+**Postman:** import [docs/postman_collection.json](docs/postman_collection.json). It has a
+"Gemini key check" folder that tests your Gemini key directly against Google, and an "App API"
+folder for this app. Get an app API key from the **API keys** page in the dashboard.
+
 ---
 
 ## 3. Code map (read in this order)
@@ -121,13 +125,14 @@ make sure each step works before moving on.
 
 ## 5. Deploy to Google Cloud Run
 
-Step-by-step guide: **[docs/DEPLOY_CLOUD_SHELL.md](docs/DEPLOY_CLOUD_SHELL.md)** (recommended: runs in your
-browser, nothing to install). Prefer your own Windows machine? Use [docs/DEPLOY.md](docs/DEPLOY.md) (PowerShell).
+- **[docs/DEPLOY.md](docs/DEPLOY.md)**: from your Windows laptop. Docker Desktop builds the image,
+  you push it to Artifact Registry, and gcloud deploys it.
+- **[docs/DEPLOY_CLOUD_SHELL.md](docs/DEPLOY_CLOUD_SHELL.md)**: everything in the browser, with
+  nothing to install. It also covers the one-time setup (service account, secrets, Supabase tables).
 
-The short version: Supabase pooler URL, Gemini key and Django secret go into **Secret Manager**;
-the app runs as its own **service account** that can read only those secrets; then one command
-builds the Dockerfile with **Cloud Build** and runs it on **Cloud Run** in Mumbai (`asia-south1`),
-scaled to zero when idle.
+The short version: the Supabase URL, Gemini key and Django secret live in **Secret Manager**; the
+app runs as its own **service account** that can read only those secrets; **Cloud Run** runs the
+image in Mumbai (`asia-south1`) and scales to zero when idle.
 
 ---
 
