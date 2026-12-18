@@ -15,6 +15,36 @@ Stack: Django + Django REST Framework, Gemini (AI), Postgres on Supabase, Docker
                             └──────────────┘   └───────────────┘
 ```
 
+**Live:** https://ai-resume-screener-911324215433.asia-south1.run.app (log in, or call the API with a key)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    R[Recruiter<br/>browser + login] --> WEB[Web dashboard<br/>session auth]
+    C[API client<br/>X-API-Key header] --> API[REST API<br/>API key auth, 60/min]
+    subgraph CR[Cloud Run, asia-south1: Django + gunicorn]
+        WEB --> SVC[Service layer<br/>extract, parse, embed, score]
+        API --> SVC
+    end
+    SVC --> DB[(Supabase Postgres<br/>via pooler)]
+    SVC --> AI[Gemini<br/>structured JSON + embeddings]
+    GH[GitHub Actions<br/>test, then deploy on main] -->|image| AR[Artifact Registry]
+    AR --> CR
+    SM[Secret Manager] -->|env vars| CR
+```
+
+- **Two front doors, one engine.** The dashboard and the API both call `screener/services.py`,
+  so a resume scores the same whichever way it arrives.
+- **Hybrid score.** `0.5 × skill overlap + 0.3 × embedding similarity + 0.2 × LLM experience judgement`.
+  The LLM extracts and explains, but most of the score is deterministic and explainable.
+- **AI results are cached** by a hash of the input and the model name, so re-uploads cost nothing.
+- **Security.** API keys are stored only as SHA-256 hashes; every query is filtered by the owner;
+  secrets come from Secret Manager; the app runs as its own service account; GitHub deploys
+  with Workload Identity Federation (no stored keys).
+- **Ops.** Scales to zero (min instances 0). Every push runs checks and tests; a merge to `main`
+  builds, migrates, deploys and smoke-tests ([docs/CICD.md](docs/CICD.md)).
+
 ---
 
 ## 1. Run it locally (5 minutes, free, no API key needed)
@@ -144,4 +174,5 @@ image in Mumbai (`asia-south1`) and scales to zero when idle.
 - **Scanned PDFs** (images) have no text. Gemini can read PDFs directly as a fallback.
 - **Similarity is computed in Python.** At scale, use **pgvector** in Supabase.
 - **Weights are fixed** (`SCORE_WEIGHTS` in settings). Make them per-job.
-- **CI/CD:** a GitHub Actions workflow that runs tests and deploys on push to `main`.
+- **Rate limiting is per instance** (in-memory cache). Use a shared cache such as Redis for a global limit.
+- **No retries on Gemini errors.** A failed call marks that resume `failed`; a queue with retries fixes it.
