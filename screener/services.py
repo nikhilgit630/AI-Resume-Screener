@@ -10,13 +10,13 @@ from django.conf import settings
 
 from . import ai, scoring
 from .extract import ExtractionError, extract_text
-from .models import Job, Resume
+from .models import DEFAULT_SHORTLIST_THRESHOLD, Job, Resume
 
 log = logging.getLogger(__name__)
 
 
-def create_job(owner, title: str, description: str) -> Job:
-    job = Job(owner=owner, title=title, description=description)
+def create_job(owner, title: str, description: str, shortlist_threshold: int = DEFAULT_SHORTLIST_THRESHOLD) -> Job:
+    job = Job(owner=owner, title=title, description=description, shortlist_threshold=shortlist_threshold)
     job.requirements = ai.parse_job(description)
     job.embedding = ai.embed(description)
     job.save()

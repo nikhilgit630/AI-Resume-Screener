@@ -1,0 +1,170 @@
+<script>
+/* Small, framework-free enhancements. Every page still works without JavaScript. */
+(function () {
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- Theme toggle (remembers your choice) ----
+  $$("[data-theme-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var root = document.documentElement;
+      var dark = root.dataset.theme ? root.dataset.theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      root.dataset.theme = dark ? "light" : "dark";
+      localStorage.setItem("theme", root.dataset.theme);
+    });
+  });
+
+  // ---- Toasts: close button, fade out after a few seconds ----
+  $$(".toast").forEach(function (t, i) {
+    var close = function () { t.classList.add("hide"); setTimeout(function () { t.remove(); }, 300); };
+    $(".x", t).addEventListener("click", close);
+    if (!t.classList.contains("error")) setTimeout(close, 6000 + i * 600);
+  });
+
+  // ---- Numbers count up on load ----
+  $$("[data-countup]").forEach(function (el) {
+    var end = parseFloat(el.dataset.countup), decimals = (el.dataset.countup.split(".")[1] || "").length;
+    if (reduceMotion || !isFinite(end) || end === 0) return;
+    var start = performance.now(), dur = 700;
+    (function step(now) {
+      var p = Math.min(1, (now - start) / dur), eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (end * eased).toFixed(decimals);
+      if (p < 1) requestAnimationFrame(step);
+    })(start);
+  });
+
+  // ---- Bars, meters and rings grow in from zero ----
+  requestAnimationFrame(function () {
+    $$("[data-w]").forEach(function (el) { el.style.width = el.dataset.w + "%"; });
+    $$("[data-h]").forEach(function (el) { el.style.height = el.dataset.h + "%"; });
+  });
+
+  // ---- Copy buttons ----
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+        var old = btn.textContent; btn.textContent = "Copied ✓";
+        setTimeout(function () { btn.textContent = old; }, 1500);
+      });
+    });
+  });
+
+  // ---- Collapsible panels ([data-toggle="#id"]) ----
+  $$("[data-toggle]").forEach(function (btn) {
+    var panel = $(btn.dataset.toggle);
+    btn.addEventListener("click", function () {
+      var open = panel.classList.toggle("open");
+      btn.setAttribute("aria-expanded", open);
+      if (open) { var f = $("input, textarea", panel); if (f) setTimeout(function () { f.focus(); }, 200); }
+    });
+  });
+
+  // ---- Simple text filter for card lists ([data-filter] input + [data-filter-item] elements) ----
+  $$("[data-filter]").forEach(function (input) {
+    var items = $$(input.dataset.filter);
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase();
+      items.forEach(function (it) { it.hidden = q && it.textContent.toLowerCase().indexOf(q) === -1; });
+    });
+  });
+
+  // ---- Resume upload: drag & drop, file list, "scoring…" overlay ----
+  $$("[data-upload]").forEach(function (form) {
+    var drop = $(".drop", form), input = $("input[type=file]", form), list = $(".files", form), btn = $("button[type=submit]", form);
+    var show = function () {
+      list.innerHTML = "";
+      Array.prototype.slice.call(input.files).forEach(function (f) {
+        var s = document.createElement("span"); s.className = "tag"; s.textContent = "📄 " + f.name; list.appendChild(s);
+      });
+      btn.textContent = input.files.length ? "Upload & score " + input.files.length + " file" + (input.files.length > 1 ? "s" : "") : "Upload & score";
+    };
+    input.addEventListener("change", show);
+    ["dragenter", "dragover"].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.remove("over"); }); });
+    form.addEventListener("submit", function () {
+      if (!input.files.length) return;
+      $("#busy-count").textContent = input.files.length;
+      $(".overlay").classList.add("show");
+      btn.disabled = true;
+    });
+  });
+  // Coming back with the browser's back button can restore a page with the overlay showing.
+  window.addEventListener("pageshow", function () {
+    $$(".overlay").forEach(function (o) { o.classList.remove("show"); });
+    $$("[data-upload] button[type=submit]").forEach(function (b) { b.disabled = false; });
+  });
+
+  // ---- Candidate list: tabs, search, sort, live shortlist threshold ----
+  var board = $("[data-candidates]");
+  if (board) {
+    var cards = $$(".cand", board), tabs = $$(".tab", board), search = $("[data-search]", board), sort = $("[data-sort]", board);
+    var slider = $("[data-threshold]"), band = parseInt(board.dataset.band, 10) || 20;
+    var empty = $("[data-empty]", board), exportLink = $("[data-export]", board);
+    var state = { tab: "all", q: "" };
+    var labels = { shortlisted: "Shortlisted", review: "Review", rejected: "Rejected" };
+    var icons = { shortlisted: "✓", review: "?", rejected: "✕" };
+
+    var bucketOf = function (score, t) { return score >= t ? "shortlisted" : score >= Math.max(0, t - band) ? "review" : "rejected"; };
+
+    var render = function () {
+      var shown = 0;
+      cards.forEach(function (c) {
+        var ok = (state.tab === "all" || c.dataset.bucket === state.tab) && (!state.q || c.dataset.text.indexOf(state.q) !== -1);
+        c.hidden = !ok; if (ok) shown++;
+      });
+      if (empty) empty.hidden = shown > 0;
+      if (exportLink) exportLink.href = exportLink.dataset.base + (["shortlisted", "review", "rejected"].indexOf(state.tab) !== -1 ? "?bucket=" + state.tab : "");
+    };
+
+    var recount = function () {
+      var n = { all: cards.length, shortlisted: 0, review: 0, rejected: 0, failed: 0 };
+      cards.forEach(function (c) { n[c.dataset.bucket] = (n[c.dataset.bucket] || 0) + 1; });
+      tabs.forEach(function (t) { $(".count", t).textContent = n[t.dataset.tab] || 0; });
+      $$("[data-count]").forEach(function (el) { el.textContent = n[el.dataset.count] || 0; });
+      var total = n.shortlisted + n.review + n.rejected + n.failed;
+      $$("[data-seg]").forEach(function (el) { el.style.flexGrow = total ? n[el.dataset.seg] : 0; });
+    };
+
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () {
+        state.tab = t.dataset.tab;
+        tabs.forEach(function (x) { x.setAttribute("aria-selected", x === t); });
+        render();
+      });
+    });
+    if (search) search.addEventListener("input", function () { state.q = search.value.trim().toLowerCase(); render(); });
+    if (sort) sort.addEventListener("change", function () {
+      var key = sort.value;
+      var val = function (c) { return key === "name" ? c.dataset.name : -parseFloat(c.dataset[key] || -1); };
+      cards.sort(function (a, b) { var x = val(a), y = val(b); return x < y ? -1 : x > y ? 1 : 0; });
+      cards.forEach(function (c) { board.querySelector(".cand-list").appendChild(c); });
+    });
+
+    if (slider) {
+      var out = $("[data-threshold-out]"), saveBtn = $("[data-threshold-save]"), saved = slider.value;
+      var paint = function () {
+        var t = parseInt(slider.value, 10), lo = Math.max(0, t - band);
+        out.textContent = t;
+        slider.style.setProperty("--lo", lo + "%"); slider.style.setProperty("--hi", t + "%");
+        $$("[data-band-range]").forEach(function (el) {
+          el.textContent = el.dataset.bandRange === "shortlisted" ? t + "–100" : el.dataset.bandRange === "review" ? lo + "–" + Math.max(lo, t - 1) : (lo > 0 ? "0–" + (lo - 1) : "none");
+        });
+        cards.forEach(function (c) {
+          if (c.dataset.bucket === "failed") return;
+          var b = bucketOf(parseFloat(c.dataset.score), t);
+          c.dataset.bucket = b;
+          var chip = $(".chip", c), ring = $(".ring", c);
+          if (chip) { chip.className = "chip " + b; chip.innerHTML = '<span class="dot">' + icons[b] + "</span>" + labels[b]; }
+          if (ring) ring.className = "ring " + b;
+        });
+        recount(); render();
+        if (saveBtn) saveBtn.hidden = slider.value === saved;
+      };
+      slider.addEventListener("input", paint);
+      paint();
+    }
+    recount(); render();
+  }
+})();
+</script>

@@ -1,0 +1,61 @@
+{% extends "screener/base.html" %}
+{% load screener_ui %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Jobs</h1><p>Each job has its own shortlist threshold and ranked candidates.</p></div>
+  <button type="button" data-toggle="#new-job" aria-expanded="{% if show_form %}true{% else %}false{% endif %}">＋ New job</button>
+</div>
+
+<div class="collapse {% if show_form %}open{% endif %}" id="new-job">
+  <div>
+    <section class="card" style="margin-bottom:20px">
+      <div class="card-head"><div><h2>New job</h2><div class="muted">AI reads the description and pulls out required skills and experience.</div></div></div>
+      <form method="post">{% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="field">{{ form.title.label_tag }}{{ form.title }}{{ form.title.errors }}</div>
+        <div class="field">{{ form.description.label_tag }}{{ form.description }}{{ form.description.errors }}</div>
+        <div class="field" style="max-width:260px">{{ form.shortlist_threshold.label_tag }}{{ form.shortlist_threshold }}
+          <span class="help">{{ form.shortlist_threshold.help_text }}</span>{{ form.shortlist_threshold.errors }}</div>
+        <div class="row"><button type="submit">Create job</button>
+          <button type="button" class="ghost" data-toggle="#new-job">Cancel</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+
+{% if jobs %}
+<div class="toolbar">
+  <label class="search"><span class="sr-only">Search jobs</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input type="search" placeholder="Search jobs or skills…" data-filter=".job-card"></label>
+</div>
+<div class="job-cards">
+  {% for job in jobs %}
+  <a class="card job-card" href="{% url 'job_detail' job.pk %}">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+      <h3 class="ellipsis">{{ job.title }}</h3>
+      <span class="muted" style="white-space:nowrap">{{ job.created_at|date:"d M Y" }}</span>
+    </div>
+    <div>{% for s in job.requirements.required_skills|slice:":6" %}<span class="tag">{{ s }}</span>{% empty %}<span class="muted">No skills found</span>{% endfor %}
+      {% if job.requirements.required_skills|length > 6 %}<span class="muted">+{{ job.requirements.required_skills|length|add:"-6" }}</span>{% endif %}</div>
+    <div class="seg thin" title="Shortlisted {{ job.shortlisted }} · Review {{ job.review }} · Rejected {{ job.rejected }} · Failed {{ job.failed }}">
+      {% if job.shortlisted %}<span class="shortlisted" style="flex-grow:{{ job.shortlisted }}"></span>{% endif %}
+      {% if job.review %}<span class="review" style="flex-grow:{{ job.review }}"></span>{% endif %}
+      {% if job.rejected %}<span class="rejected" style="flex-grow:{{ job.rejected }}"></span>{% endif %}
+      {% if job.failed %}<span class="failed" style="flex-grow:{{ job.failed }}"></span>{% endif %}
+    </div>
+    <div class="stats num">
+      <div><b>{{ job.total }}</b>resumes</div>
+      <div><b>{{ job.shortlisted }}</b>shortlisted</div>
+      <div><b>{{ job.avg_score|floatformat:0|default:"–" }}</b>avg score</div>
+      <div><b>{{ job.shortlist_threshold }}+</b>threshold</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card"><div class="empty"><div class="big">💼</div><h2>No jobs yet</h2><p>Create a job by pasting its description, then upload resumes to rank them.</p>
+  <button type="button" data-toggle="#new-job">＋ Create your first job</button></div></section>
+{% endif %}
+{% endblock %}

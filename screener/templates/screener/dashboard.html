@@ -1,26 +1,150 @@
 {% extends "screener/base.html" %}
+{% load screener_ui %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>Your jobs</h2>
-  {% if jobs %}
-  <table>
-    <tr><th>Title</th><th>Required skills</th><th>Resumes</th><th>Created</th></tr>
-    {% for job in jobs %}
-    <tr>
-      <td><a href="{% url 'job_detail' job.pk %}">{{ job.title }}</a></td>
-      <td>{% for s in job.requirements.required_skills %}<span class="tag">{{ s }}</span>{% endfor %}</td>
-      <td>{{ job.resumes.count }}</td>
-      <td class="muted">{{ job.created_at|date:"d M Y" }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">No jobs yet. Create one below.</p>{% endif %}
+<section class="hero">
+  <div class="row" style="justify-content:space-between;align-items:flex-start">
+    <div>
+      <h1>Hi {{ user.get_short_name|default:user.get_username }} 👋</h1>
+      {% if counts.total %}
+      <p>{{ counts.shortlisted }} of {{ counts.screened }} screened candidate{{ counts.screened|pluralize }} made a shortlist across {{ job_count }} job{{ job_count|pluralize }}.</p>
+      {% else %}
+      <p>Screen resumes against a job description in three steps.</p>
+      {% endif %}
+    </div>
+    <div class="row">
+      <a class="btn" href="{% url 'jobs' %}?new=1">＋ New job</a>
+      {% if jobs %}<a class="btn ghost" href="{% url 'job_detail' jobs.0.pk %}">Open latest job</a>{% endif %}
+    </div>
+  </div>
+  {% if not counts.total %}
+  <div class="steps">
+    <div><b>1</b>Create a job from its description. AI pulls out the required skills.</div>
+    <div><b>2</b>Upload PDF, DOCX or TXT resumes, up to 20 at a time.</div>
+    <div><b>3</b>Get a ranked shortlist with reasons, and export it as CSV.</div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid grid-kpi" style="margin-top:20px">
+  <div class="card kpi">
+    <div class="label"><span class="ico">💼</span>Jobs</div>
+    <div class="value" data-countup="{{ job_count }}">{{ job_count }}</div>
+    <div class="sub">open roles you're screening for</div>
+  </div>
+  <div class="card kpi">
+    <div class="label"><span class="ico">📄</span>Resumes</div>
+    <div class="value" data-countup="{{ counts.total }}">{{ counts.total }}</div>
+    <div class="sub">{{ counts.screened }} scored{% if counts.failed %} · {{ counts.failed }} failed{% endif %}</div>
+  </div>
+  <div class="card kpi accent">
+    <div class="label"><span class="ico">✓</span>Shortlisted</div>
+    <div class="value" data-countup="{{ counts.shortlisted }}">{{ counts.shortlisted }}</div>
+    <div class="sub">{{ counts.shortlist_rate }}% of scored candidates</div>
+  </div>
+  <div class="card kpi">
+    <div class="label"><span class="ico">★</span>Average score</div>
+    <div class="value">{% if counts.avg_score is not None %}<span data-countup="{{ counts.avg_score|floatformat:1 }}">{{ counts.avg_score|floatformat:1 }}</span><span class="muted" style="font-size:16px"> / 100</span>{% else %}–{% endif %}</div>
+    <div class="sub">across all scored resumes</div>
+  </div>
 </div>
-<div class="card">
-  <h2>New job</h2>
-  <form method="post">{% csrf_token %}
-    {{ form.as_p }}
-    <button>Create job</button>
-  </form>
+
+<div class="grid grid-2" style="margin-top:20px">
+  <section class="card">
+    <div class="card-head"><div><h2>Shortlist pipeline</h2><div class="muted">Where every resume landed, using each job's own threshold</div></div></div>
+    {% if counts.total %}
+    <div class="seg tall" role="img" aria-label="{% for b in buckets %}{{ b|bucket_label }} {{ counts|get:b }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+      {% for b in buckets %}{% with n=counts|get:b %}{% if n %}
+      <span class="{{ b }}" style="flex-grow:{{ n }}" title="{{ b|bucket_label }}: {{ n }} ({{ n|pct:counts.total|floatformat:0 }}%)">{% if n|pct:counts.total >= 12 %}{{ n|pct:counts.total|floatformat:0 }}%{% endif %}</span>
+      {% endif %}{% endwith %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="seg thin"></div>
+    {% endif %}
+    <div class="legend">
+      {% for b in buckets %}
+      <div class="legend-item"><span class="k"><span class="swatch {{ b }}"></span>{{ b|bucket_label }}</span><span class="v num">{{ counts|get:b }}</span></div>
+      {% endfor %}
+    </div>
+    {% if counts.total %}
+    <div class="funnel" aria-label="Screening funnel">
+      <span><b>{{ counts.total }}</b>uploaded</span><span class="arrow">→</span>
+      <span><b>{{ counts.screened }}</b>scored</span><span class="arrow">→</span>
+      <span><b>{{ counts.review|add:counts.shortlisted }}</b>worth a look</span><span class="arrow">→</span>
+      <span><b>{{ counts.shortlisted }}</b>shortlisted ({{ counts.shortlist_rate }}%)</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>Score distribution</h2><div class="muted">Number of scored resumes per 10-point band</div></div></div>
+    {% if counts.screened %}
+    <div class="hist">
+      <div class="hist-y num" aria-hidden="true"><span style="top:0">{{ histogram_max }}</span><span style="top:50%">{{ histogram_mid }}</span><span style="top:100%">0</span></div>
+      <div class="hist-plot" role="img" aria-label="Score histogram">
+        {% for b in histogram %}
+        <div class="hist-col" tabindex="0" data-tip="{{ b.low }}–{{ b.high }}: {{ b.count }} resume{{ b.count|pluralize }}">
+          <div class="bar" style="height:0" data-h="{{ b.count|pct:histogram_max }}"></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="hist-x num" aria-hidden="true">{% for b in histogram %}<span>{{ b.low }}</span>{% endfor %}</div>
+    <details class="table-view"><summary>Show as table</summary>
+      <table><thead><tr><th>Score band</th><th class="num">Resumes</th></tr></thead><tbody>
+        {% for b in histogram %}<tr><td>{{ b.low }}–{{ b.high }}</td><td class="num">{{ b.count }}</td></tr>{% endfor %}
+      </tbody></table>
+    </details>
+    {% else %}
+    <div class="empty"><div class="big">📊</div>Scores show up here once resumes are screened.</div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid grid-2" style="margin-top:20px">
+  <section class="card">
+    <div class="card-head"><h2>Jobs at a glance</h2><a href="{% url 'jobs' %}" class="muted">All jobs →</a></div>
+    {% if jobs %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Job</th><th>Pipeline</th><th class="num">Resumes</th><th class="num">Shortlist</th><th class="num">Avg</th></tr></thead>
+      <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td style="min-width:200px"><a href="{% url 'job_detail' job.pk %}"><strong>{{ job.title }}</strong></a><div class="muted">Shortlist at {{ job.shortlist_threshold }}+ · {{ job.created_at|date:"d M" }}</div></td>
+        <td style="min-width:110px;width:30%">
+          <div class="seg thin" title="{% for b in buckets %}{{ b|bucket_label }} {{ job|get:b }}{% if not forloop.last %} · {% endif %}{% endfor %}">
+            {% for b in buckets %}{% with n=job|get:b %}{% if n %}<span class="{{ b }}" style="flex-grow:{{ n }}"></span>{% endif %}{% endwith %}{% endfor %}
+          </div>
+        </td>
+        <td class="num">{{ job.total }}</td>
+        <td class="num"><strong>{{ job.shortlisted }}</strong></td>
+        <td class="num">{{ job.avg_score|floatformat:0|default:"–" }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><div class="big">💼</div>No jobs yet. <a href="{% url 'jobs' %}?new=1">Create your first job</a>.</div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Top candidates</h2><span class="muted">best scores across all jobs</span></div>
+    {% if top_candidates %}
+    <div class="list">
+      {% for r in top_candidates %}
+      <a class="list-item" href="{% url 'job_detail' r.job_id %}">
+        <span class="avatar">{{ r.profile.name|default:r.filename|initials }}</span>
+        <span class="grow"><strong class="ellipsis" style="display:block">{{ r.profile.name|default:r.filename }}</strong>
+          <span class="muted ellipsis" style="display:block">{{ r.job.title }}</span></span>
+        <span class="chip {{ r.bucket }}"><span class="dot">{{ r.bucket|bucket_icon }}</span>{{ r.bucket|bucket_label }}</span>
+        <span class="ring sm {{ r.bucket }}" style="--p:{{ r.score|floatformat:0 }}"><b>{{ r.score|floatformat:0 }}</b></span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><div class="big">🏆</div>Your best candidates will appear here.</div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}
