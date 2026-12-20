@@ -1,24 +1,46 @@
 {% extends "screener/base.html" %}
+{% block title %}API keys{% endblock %}
 {% block content %}
-{% if new_key %}
-<div class="card" style="border-color:var(--ok)">
-  <strong>Your new API key. Copy it now, it won't be shown again:</strong>
-  <p><code>{{ new_key }}</code></p>
-  <p class="muted">Use it like: <code>curl -H "Authorization: Api-Key {{ new_key }}" {{ request.scheme }}://{{ request.get_host }}/api/jobs/</code></p>
+<div class="page-head">
+  <div><h1>API keys</h1><p>Let your own scripts and apps call the screening API.</p></div>
 </div>
+{% if new_key %}
+<section class="card" style="border-color:var(--good);margin-bottom:20px">
+  <div class="card-head"><h2>🔑 Your new API key</h2><span class="chip shortlisted"><span class="dot">!</span>Shown only once</span></div>
+  <p class="muted" style="margin-top:0">Copy it now and keep it somewhere safe. We only store a hash of it.</p>
+  <div class="key-box"><code>{{ new_key }}</code><button type="button" class="sm" data-copy="{{ new_key }}">Copy</button></div>
+  <p class="muted">Try it:</p>
+  <div class="key-box"><code>curl -H "Authorization: Api-Key {{ new_key }}" {{ request.scheme }}://{{ request.get_host }}/api/stats/</code></div>
+</section>
 {% endif %}
-<div class="card">
-  <h2>API keys</h2>
-  <table>
-    <tr><th>Name</th><th>Prefix</th><th>Last used</th><th></th></tr>
-    {% for k in keys %}
-    <tr><td>{{ k.name }}</td><td><code>{{ k.prefix }}…</code></td><td class="muted">{{ k.last_used_at|default:"never" }}</td>
-      <td><form method="post">{% csrf_token %}<button class="link" name="revoke" value="{{ k.pk }}">Revoke</button></form></td></tr>
-    {% empty %}<tr><td colspan="4" class="muted">No keys yet.</td></tr>{% endfor %}
-  </table>
-  <form method="post" style="margin-top:16px;display:flex;gap:8px">{% csrf_token %}
-    <input type="text" name="name" placeholder="Key name, e.g. my-script">
-    <button>Create key</button>
-  </form>
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Active keys</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+      <tbody>
+      {% for k in keys %}
+      <tr><td><strong>{{ k.name }}</strong></td><td><code>{{ k.prefix }}…</code></td>
+        <td class="muted">{{ k.created_at|date:"d M Y" }}</td>
+        <td class="muted">{{ k.last_used_at|timesince|default:"never" }}{% if k.last_used_at %} ago{% endif %}</td>
+        <td><form method="post" style="margin:0">{% csrf_token %}<button class="link" name="revoke" value="{{ k.pk }}">Revoke</button></form></td></tr>
+      {% empty %}<tr><td colspan="5"><div class="empty" style="padding:20px">No keys yet. Create one to use the API.</div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <form method="post" class="row" style="margin-top:16px;flex-wrap:nowrap">{% csrf_token %}
+      <input type="text" name="name" placeholder="Key name, e.g. my-script" aria-label="Key name">
+      <button type="submit">Create key</button>
+    </form>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Endpoints</h2></div>
+    <div class="list" style="font-size:13.5px">
+      <div class="list-item"><code>GET /api/stats/</code><span class="muted">totals, histogram, top candidates</span></div>
+      <div class="list-item"><code>POST /api/jobs/</code><span class="muted">create a job from a JD</span></div>
+      <div class="list-item"><code>PATCH /api/jobs/{id}/</code><span class="muted">set shortlist_threshold</span></div>
+      <div class="list-item"><code>POST /api/jobs/{id}/resumes/</code><span class="muted">upload resumes</span></div>
+      <div class="list-item"><code>GET /api/jobs/{id}/shortlist/</code><span class="muted">?bucket=shortlisted&amp;top=10</span></div>
+    </div>
+  </section>
 </div>
 {% endblock %}

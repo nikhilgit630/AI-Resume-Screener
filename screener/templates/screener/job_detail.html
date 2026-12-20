@@ -1,39 +1,174 @@
 {% extends "screener/base.html" %}
+{% load screener_ui %}
+{% block title %}{{ job.title }}{% endblock %}
 {% block content %}
-<div class="card">
-  <h2>{{ job.title }}</h2>
-  <p class="muted">
-    Required: {% for s in job.requirements.required_skills %}<span class="tag">{{ s }}</span>{% empty %}none found{% endfor %}<br>
-    Nice to have: {% for s in job.requirements.nice_to_have_skills %}<span class="tag">{{ s }}</span>{% empty %}none{% endfor %}<br>
-    Min experience: {{ job.requirements.min_years_experience|default:0 }} years
-  </p>
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}
-    <label>Upload resumes (PDF, DOCX or TXT, up to 20 at once)</label>
-    <input type="file" name="files" multiple accept=".pdf,.docx,.txt" required>
-    <button>Upload &amp; score</button>
-  </form>
+<div class="page-head">
+  <div>
+    <a href="{% url 'jobs' %}" class="muted">← All jobs</a>
+    <h1 style="margin-top:6px">{{ job.title }}</h1>
+    <p>Created {{ job.created_at|date:"d M Y" }} · min {{ job.requirements.min_years_experience|default:0 }} years experience</p>
+  </div>
+  {% if counts.screened %}<a class="btn ghost" href="{% url 'job_export' job.pk %}?bucket=shortlisted">⬇ Export shortlist (CSV)</a>{% endif %}
 </div>
-<div class="card">
-  <h2>Ranked candidates</h2>
-  {% if resumes %}
-  <table>
-    <tr><th>Score</th><th>Candidate</th><th>Skills</th><th>Why</th></tr>
-    {% for r in resumes %}
-    <tr>
-      {% if r.status == "done" %}
-      <td><div class="score">{{ r.score|floatformat:0 }}</div>
-        <div class="muted">skills {{ r.skill_score|floatformat:0 }} · sim {{ r.similarity_score|floatformat:0 }} · exp {{ r.experience_score|floatformat:0 }}</div></td>
-      <td><strong>{{ r.profile.name|default:r.filename }}</strong><br>
-        <span class="muted">{{ r.profile.current_title }} {% if r.profile.years_experience %}· {{ r.profile.years_experience }} yrs{% endif %}<br>{{ r.filename }}</span></td>
-      <td>{% for s in r.matched_skills %}<span class="tag">{{ s }}</span>{% endfor %}
-          {% for s in r.missing_skills %}<span class="tag miss">✗ {{ s }}</span>{% endfor %}</td>
-      <td class="muted">{% for reason in r.reasons %}• {{ reason }}<br>{% endfor %}</td>
-      {% else %}
-      <td>—</td><td>{{ r.filename }}</td><td colspan="2" class="muted">Failed: {{ r.error }}</td>
+
+<div class="grid grid-kpi">
+  <div class="card kpi"><div class="label"><span class="ico">📄</span>Resumes</div>
+    <div class="value" data-countup="{{ counts.total }}">{{ counts.total }}</div>
+    <div class="sub">{{ counts.screened }} scored{% if counts.failed %} · {{ counts.failed }} failed{% endif %}</div></div>
+  <div class="card kpi accent"><div class="label"><span class="ico">✓</span>Shortlisted</div>
+    <div class="value" data-count="shortlisted">{{ counts.shortlisted }}</div>
+    <div class="sub">score {{ job.shortlist_threshold }} or more</div></div>
+  <div class="card kpi"><div class="label"><span class="ico">?</span>Needs review</div>
+    <div class="value" data-count="review">{{ counts.review }}</div>
+    <div class="sub">close to the threshold</div></div>
+  <div class="card kpi"><div class="label"><span class="ico">★</span>Average score</div>
+    <div class="value">{% if counts.avg_score is not None %}{{ counts.avg_score|floatformat:1 }}{% else %}–{% endif %}</div>
+    <div class="sub">{% if resumes %}best: {{ resumes.0.score|floatformat:0|default:"–" }}{% else %}no resumes yet{% endif %}</div></div>
+</div>
+
+<div class="grid grid-2" style="margin-top:20px">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>What this job needs</h2></div>
+      <div class="field"><div class="muted" style="margin-bottom:4px">Required</div>
+        {% for s in job.requirements.required_skills %}<span class="tag">{{ s }}</span>{% empty %}<span class="muted">none found</span>{% endfor %}</div>
+      <div><div class="muted" style="margin-bottom:4px">Nice to have</div>
+        {% for s in job.requirements.nice_to_have_skills %}<span class="tag" style="background:var(--surface-2);color:var(--fg)">{{ s }}</span>{% empty %}<span class="muted">none</span>{% endfor %}</div>
+      <details class="table-view"><summary>Show full job description</summary>
+        <p style="white-space:pre-wrap;font-size:14px">{{ job.description }}</p></details>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2>Upload resumes</h2><div class="muted">PDF, DOCX or TXT · up to 20 at once · 5 MB each</div></div></div>
+      <form method="post" enctype="multipart/form-data" data-upload>{% csrf_token %}
+        <label class="drop">
+          <input type="file" name="files" multiple accept=".pdf,.docx,.txt" required aria-label="Choose resume files">
+          <span class="big">📥</span>
+          <strong>Drop resumes here or click to browse</strong>
+          <span class="muted">Each one is parsed, scored and ranked by AI</span>
+        </label>
+        <div class="files"></div>
+        <div class="row" style="margin-top:14px"><button type="submit">Upload &amp; score</button></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><div><h2>Shortlist threshold</h2><div class="muted">Drag to preview who makes the cut, then save</div></div></div>
+    <form method="post" action="{% url 'job_threshold' job.pk %}" class="threshold">{% csrf_token %}
+      <div class="row" style="justify-content:space-between">
+        <div><span class="threshold-value num" data-threshold-out>{{ job.shortlist_threshold }}</span><span class="muted"> / 100</span></div>
+        <button type="submit" class="sm" data-threshold-save>Save threshold</button>
+      </div>
+      <label class="sr-only" for="thr">Shortlist threshold</label>
+      <input id="thr" type="range" name="shortlist_threshold" min="0" max="100" step="1" value="{{ job.shortlist_threshold }}" data-threshold
+             style="--lo:{{ job.review_floor }}%;--hi:{{ job.shortlist_threshold }}%">
+      <div class="scale num"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+      <div class="bands">
+        <div><span class="chip shortlisted"><span class="dot">✓</span>Shortlisted</span><b class="num" data-count="shortlisted">{{ counts.shortlisted }}</b><span class="muted" data-band-range="shortlisted">{{ job.shortlist_threshold }}–100</span></div>
+        <div><span class="chip review"><span class="dot">?</span>Review</span><b class="num" data-count="review">{{ counts.review }}</b><span class="muted" data-band-range="review">{{ job.review_floor }}–{{ job.shortlist_threshold|add:"-1" }}</span></div>
+        <div><span class="chip rejected"><span class="dot">✕</span>Rejected</span><b class="num" data-count="rejected">{{ counts.rejected }}</b><span class="muted" data-band-range="rejected">below {{ job.review_floor }}</span></div>
+      </div>
+      {% if counts.total %}
+      <div class="seg tall" style="margin-top:6px" aria-hidden="true">
+        {% for b in buckets %}<span class="{{ b }}" data-seg="{{ b }}" style="flex-grow:{{ counts|get:b }}"></span>{% endfor %}
+      </div>
       {% endif %}
-    </tr>
+      <p class="muted" style="margin:0">Candidates within 20 points below the threshold go to <strong>Review</strong>, so you can take a second look before rejecting them.</p>
+    </form>
+  </section>
+</div>
+
+<section class="card" style="margin-top:20px" data-candidates data-band="20">
+  <div class="card-head">
+    <div><h2>Ranked candidates</h2><div class="muted">Score = 50% skills match + 30% text similarity + 20% AI experience check</div></div>
+    {% if counts.screened %}<a class="btn ghost sm" data-export data-base="{% url 'job_export' job.pk %}" href="{% url 'job_export' job.pk %}">⬇ Export this view</a>{% endif %}
+  </div>
+
+  {% if resumes %}
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab" role="tab" data-tab="all" aria-selected="true">All<span class="count">{{ counts.total }}</span></button>
+    {% for b in buckets %}
+    <button type="button" class="tab" role="tab" data-tab="{{ b }}" aria-selected="false">{{ b|bucket_label }}<span class="count">{{ counts|get:b }}</span></button>
     {% endfor %}
-  </table>
-  {% else %}<p class="muted">No resumes yet.</p>{% endif %}
+  </div>
+  <div class="toolbar">
+    <label class="search"><span class="sr-only">Search candidates</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" placeholder="Search by name, title or skill…" data-search></label>
+    <label class="row" style="gap:6px"><span class="muted">Sort</span>
+      <select data-sort>
+        <option value="score">Overall score</option>
+        <option value="skills">Skills match</option>
+        <option value="sim">Similarity</option>
+        <option value="exp">Experience</option>
+        <option value="years">Years of experience</option>
+        <option value="name">Name</option>
+      </select></label>
+  </div>
+
+  <div class="cand-list">
+  {% for r in resumes %}
+    {% with name=r.profile.name|default:r.filename %}
+    {% if r.status == "done" %}
+    <details class="cand" data-bucket="{{ r.bucket }}" data-score="{{ r.score|stringformat:'s' }}" data-skills="{{ r.skill_score|stringformat:'s' }}"
+             data-sim="{{ r.similarity_score|stringformat:'s' }}" data-exp="{{ r.experience_score|stringformat:'s' }}" data-years="{{ r.profile.years_experience|default:0|stringformat:'s' }}"
+             data-name="{{ name|lower }}" data-text="{{ name|lower }} {{ r.profile.current_title|lower }} {{ r.filename|lower }} {{ r.matched_skills|join:' '|lower }}"
+             style="animation-delay:{% widthratio forloop.counter0 1 40 %}ms">
+      <summary>
+        <span class="rank">#{{ forloop.counter }}</span>
+        <span class="ring {{ r.bucket }}" style="--p:{{ r.score|floatformat:0 }}"><b>{{ r.score|floatformat:0 }}</b></span>
+        <span style="min-width:0">
+          <strong class="ellipsis" style="display:block">{{ name }}</strong>
+          <span class="muted ellipsis" style="display:block">{% if r.profile.current_title %}{{ r.profile.current_title }} · {% endif %}{% if r.profile.years_experience %}{{ r.profile.years_experience|floatformat:"-1" }} yrs · {% endif %}{{ r.matched_skills|length }} skill{{ r.matched_skills|length|pluralize }} matched{% if r.missing_skills %}, {{ r.missing_skills|length }} missing{% endif %}</span>
+        </span>
+        <span class="meters">
+          <span class="meter"><span>Skills</span><span class="track"><span class="fill" data-w="{{ r.skill_score|floatformat:0 }}"></span></span><span class="v">{{ r.skill_score|floatformat:0 }}</span></span>
+          <span class="meter"><span>Similarity</span><span class="track"><span class="fill" data-w="{{ r.similarity_score|floatformat:0 }}"></span></span><span class="v">{{ r.similarity_score|floatformat:0 }}</span></span>
+          <span class="meter"><span>Experience</span><span class="track"><span class="fill" data-w="{{ r.experience_score|floatformat:0 }}"></span></span><span class="v">{{ r.experience_score|floatformat:0 }}</span></span>
+        </span>
+        <span class="chip {{ r.bucket }}"><span class="dot">{{ r.bucket|bucket_icon }}</span>{{ r.bucket|bucket_label }}</span>
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <div>
+          <h4>Skills</h4>
+          {% for s in r.matched_skills %}<span class="tag">{{ s }}</span>{% endfor %}
+          {% for s in r.missing_skills %}<span class="tag miss">{{ s }}</span>{% endfor %}
+          {% if not r.matched_skills and not r.missing_skills %}<span class="muted">No skills detected</span>{% endif %}
+          <h4 style="margin-top:14px">Contact</h4>
+          <div class="muted">{% if r.profile.email %}<a href="mailto:{{ r.profile.email }}">{{ r.profile.email }}</a> · {% endif %}{{ r.filename }}</div>
+        </div>
+        <div>
+          <h4>Why this score</h4>
+          {% if r.reasons %}<ul>{% for reason in r.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<span class="muted">No notes</span>{% endif %}
+        </div>
+      </div>
+    </details>
+    {% else %}
+    <details class="cand failed" data-bucket="failed" data-score="-1" data-name="{{ name|lower }}" data-text="{{ r.filename|lower }}">
+      <summary>
+        <span class="rank">–</span>
+        <span class="ring"><b>!</b></span>
+        <span style="min-width:0"><strong class="ellipsis" style="display:block">{{ r.filename }}</strong>
+          <span class="muted ellipsis" style="display:block">{{ r.error|default:"Still processing" }}</span></span>
+        <span class="chip failed"><span class="dot">!</span>{{ r.bucket|bucket_label }}</span>
+        <span class="chev">›</span>
+      </summary>
+      <div class="body"><div class="muted">{{ r.error|default:"This resume hasn't been scored yet." }}</div></div>
+    </details>
+    {% endif %}
+    {% endwith %}
+  {% endfor %}
+  </div>
+  <div class="empty" data-empty hidden><div class="big">🔍</div>No candidates match this filter.</div>
+  {% else %}
+  <div class="empty"><div class="big">📭</div><h2>No resumes yet</h2><p>Upload a few above and they'll be ranked here.</p></div>
+  {% endif %}
+</section>
+
+<div class="overlay" role="alert" aria-live="assertive">
+  <div class="box"><div class="spinner"></div><h3>Scoring <span id="busy-count">your</span> resume(s)…</h3>
+    <p class="muted">AI is reading each resume and comparing it with the job. This can take a few seconds per file.</p></div>
 </div>
 {% endblock %}

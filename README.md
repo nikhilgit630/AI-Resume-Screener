@@ -63,6 +63,11 @@ python manage.py runserver
 Open http://127.0.0.1:8000, log in, create a job from `samples/job_backend.txt`, and upload the
 three `samples/resume_*.txt` files. Priya should rank first, Kavya last.
 
+The home page is a **dashboard**: totals, how many resumes were shortlisted / sent to review /
+rejected, a score histogram, top candidates and a per-job breakdown. On a job's page you can drag
+the **shortlist threshold** slider to preview who makes the cut, filter by bucket, search, sort,
+and export the shortlist as CSV.
+
 With no `GEMINI_API_KEY`, the app runs in **fake mode**: a keyword matcher stands in for the AI.
 That keeps development and tests free and offline. To use real Gemini, get a key at
 https://aistudio.google.com/apikey, put it in `.env` as `GEMINI_API_KEY=...`, and restart.
@@ -89,17 +94,30 @@ curl -H "Authorization: Api-Key $KEY" \
   -F files=@samples/resume_priya.txt -F files=@samples/resume_arjun.txt \
   http://127.0.0.1:8000/api/jobs/1/resumes/
 
-# Ranked shortlist
-curl -H "Authorization: Api-Key $KEY" "http://127.0.0.1:8000/api/jobs/1/shortlist/?top=10&min_score=50"
+# Ranked shortlist (only candidates at or above the job's threshold)
+curl -H "Authorization: Api-Key $KEY" "http://127.0.0.1:8000/api/jobs/1/shortlist/?bucket=shortlisted&top=10"
+
+# Change the shortlist threshold (default 70)
+curl -X PATCH -H "Authorization: Api-Key $KEY" -H "Content-Type: application/json" \
+  -d '{"shortlist_threshold": 65}' http://127.0.0.1:8000/api/jobs/1/
+
+# Totals across all your jobs
+curl -H "Authorization: Api-Key $KEY" http://127.0.0.1:8000/api/stats/
 ```
+
+**Shortlist buckets.** Each job has a `shortlist_threshold` (0-100, default 70). Every scored
+resume lands in one bucket: **shortlisted** (score ≥ threshold), **review** (up to 20 points
+below it), or **rejected** (lower). Resumes that couldn't be read are **failed**. The counts are
+done in the database with conditional aggregation (`screener/stats.py`).
 
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/health/` | Health check (no auth) |
-| GET / POST | `/api/jobs/` | List / create jobs |
-| GET / DELETE | `/api/jobs/{id}/` | One job |
+| GET | `/api/stats/` | Totals per bucket, average score, score histogram, top candidates |
+| GET / POST | `/api/jobs/` | List / create jobs (each with `counts` per bucket) |
+| GET / PATCH / DELETE | `/api/jobs/{id}/` | One job / change `shortlist_threshold` / delete |
 | POST | `/api/jobs/{id}/resumes/` | Upload resumes (multipart, field `files`) |
-| GET | `/api/jobs/{id}/shortlist/` | Ranked candidates (`top`, `min_score`) |
+| GET | `/api/jobs/{id}/shortlist/` | Ranked candidates (`top`, `min_score`, `bucket`) |
 
 Tip: open `/api/jobs/` in the browser while logged in. DRF gives you a clickable API explorer.
 
@@ -121,7 +139,8 @@ folder for this app. Get an app API key from the **API keys** page in the dashbo
 | `screener/services.py` | The pipeline. Keeps views thin so API and dashboard share one code path |
 | `screener/auth.py` | Writing a custom DRF authentication class (API keys) |
 | `screener/api_views.py` | DRF ViewSets, custom actions, file uploads, per-user data isolation, rate limiting |
-| `screener/web_views.py` + `templates/` | Server-rendered dashboard, forms, login, CSRF |
+| `screener/stats.py` | Dashboard numbers: `Count(filter=Q(...))` conditional aggregation, `F()` expressions, a histogram |
+| `screener/web_views.py` + `templates/` | Server-rendered dashboard, forms, login, CSRF, CSV export, a little vanilla JS (live threshold slider, tabs, search, drag-and-drop upload, dark mode) |
 | `screener/tests.py` | Unit tests + an end-to-end API test |
 | `Dockerfile` | Container images, layer caching, gunicorn, non-root user |
 

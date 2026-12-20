@@ -1,10 +1,22 @@
 {% extends "screener/base.html" %}
-{% block content %}
-<div class="card" style="max-width:380px;margin:60px auto">
-  <h2>Log in</h2>
-  <form method="post">{% csrf_token %}
-    {{ form.as_p }}
-    <button>Log in</button>
-  </form>
+{% block title %}Log in{% endblock %}
+{% block layout %}
+<div class="auth-wrap">
+  <div style="width:min(400px,100%)">
+    <div class="logo" style="justify-content:center;padding-bottom:22px;font-size:18px"><span class="logo-mark">✦</span> Resume Screener</div>
+    <section class="card" style="padding:28px">
+      <h1 style="font-size:22px">Welcome back</h1>
+      <p class="muted" style="margin:6px 0 20px">Log in to screen and shortlist candidates.</p>
+      <form method="post">{% csrf_token %}
+        {% if form.non_field_errors %}<div class="toast error" style="animation:none;box-shadow:none;margin-bottom:14px">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="field">{{ form.username.label_tag }}{{ form.username }}</div>
+        <div class="field">{{ form.password.label_tag }}{{ form.password }}</div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" style="width:100%;margin-top:6px">Log in</button>
+      </form>
+    </section>
+    <p class="muted" style="text-align:center;margin-top:16px">AI-powered resume screening · Django + Gemini on Cloud Run
+      · <button class="link" type="button" data-theme-toggle style="color:var(--muted);font-size:13px">switch theme</button></p>
+  </div>
 </div>
 {% endblock %}

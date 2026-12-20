@@ -1,46 +1,66 @@
-<!doctype html>
+{% load screener_ui %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Resume Screener{% endblock %}</title>
-  <style>
-    :root { --fg:#1d2433; --muted:#667085; --line:#e4e7ec; --accent:#3b5bdb; --ok:#2b8a3e; --bad:#c92a2a; }
-    * { box-sizing: border-box; }
-    body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); margin: 0; background: #f8f9fb; }
-    header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 20px; align-items: center; }
-    header a { color: var(--fg); text-decoration: none; } header .brand { font-weight: 700; margin-right: auto; }
-    main { max-width: 1000px; margin: 24px auto; padding: 0 24px; }
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
-    input[type=text], input[type=password], textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-    button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font: inherit; cursor: pointer; }
-    button.link { background: none; color: var(--bad); padding: 0; }
-    table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-size: 13px; color: var(--muted); font-weight: 600; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; margin: 2px 2px 0 0; background: #edf2ff; }
-    .tag.miss { background: #fff5f5; color: var(--bad); }
-    .score { font-size: 22px; font-weight: 700; }
-    .msg { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; background: #ebfbee; }
-    .msg.error { background: #fff5f5; color: var(--bad); }
-    code { background: #f1f3f5; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
-    p label, form label { display: block; font-weight: 600; margin-bottom: 4px; }
-  </style>
+  <title>{% block title %}Resume Screener{% endblock %} · AI Resume Screener</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+  <script>
+    // Apply the saved theme before the page paints, so there's no flash.
+    (function () { var t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; })();
+  </script>
+  {% include "screener/_styles.html" %}
 </head>
 <body>
-  <header>
-    <a class="brand" href="{% url 'dashboard' %}">📄 Resume Screener</a>
-    <span class="tag {% if ai_mode != 'gemini' %}miss{% endif %}" title="Which AI backend is active">
-      AI: {% if ai_mode == "gemini" %}Gemini · {{ ai_model }}{% else %}FAKE mode (no Gemini key){% endif %}</span>
-    {% if user.is_authenticated %}
-      <a href="{% url 'dashboard' %}">Jobs</a>
-      <a href="{% url 'api_keys' %}">API keys</a>
-      <form method="post" action="{% url 'logout' %}" style="margin:0">{% csrf_token %}<button class="link">Log out</button></form>
-    {% endif %}
-  </header>
-  <main>
-    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
-    {% block content %}{% endblock %}
-  </main>
+{% block layout %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="logo" href="{% url 'dashboard' %}"><span class="logo-mark">✦</span> Resume Screener</a>
+    {% with name=request.resolver_match.url_name %}
+    <nav class="nav">
+      <a href="{% url 'dashboard' %}" class="{% if name == 'dashboard' %}active{% endif %}" title="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        <span>Dashboard</span></a>
+      <a href="{% url 'jobs' %}" class="{% if name == 'jobs' or name == 'job_detail' %}active{% endif %}" title="Jobs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        <span>Jobs</span></a>
+      <a href="{% url 'api_keys' %}" class="{% if name == 'api_keys' %}active{% endif %}" title="API keys">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
+        <span>API keys</span></a>
+      {% if user.is_staff %}
+      <a href="{% url 'admin:index' %}" title="Admin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
+        <span>Admin</span></a>
+      {% endif %}
+    </nav>
+    {% endwith %}
+    <div class="sidebar-foot">
+      <div class="user-row">
+        <span class="avatar">{{ user.get_username|initials }}</span>
+        <div class="who"><div class="ellipsis">{{ user.get_username }}</div>
+          <form method="post" action="{% url 'logout' %}" style="margin:0">{% csrf_token %}<button class="link" style="color:var(--muted);font-size:13px">Log out</button></form></div>
+      </div>
+    </div>
+  </aside>
+  <div class="content">
+    <div class="topbar">
+      <span class="ai-chip {% if ai_mode != 'gemini' %}fake{% endif %}" title="Which AI backend is scoring resumes">
+        <span class="pulse"></span>{% if ai_mode == "gemini" %}Gemini · {{ ai_model }}{% else %}Fake AI mode (no Gemini key){% endif %}</span>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark theme" title="Switch theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+    </div>
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+<div class="toasts" aria-live="polite">
+  {% for m in messages %}
+  <div class="toast {{ m.tags }}" role="status"><span>{% if m.tags == "error" %}⚠️{% elif m.tags == "warning" %}⚠️{% else %}✅{% endif %}</span><span>{{ m }}</span>
+    <button class="x" type="button" aria-label="Dismiss">×</button></div>
+  {% endfor %}
+</div>
+{% include "screener/_scripts.html" %}
 </body>
 </html>

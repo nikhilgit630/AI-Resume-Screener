@@ -2,7 +2,13 @@ import hashlib
 import secrets
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
+
+# Candidates scoring within this many points below a job's shortlist threshold
+# land in "review" (worth a human look); anything lower is "rejected".
+REVIEW_BAND = 20
+DEFAULT_SHORTLIST_THRESHOLD = 70
 
 
 class ApiKey(models.Model):
@@ -41,6 +47,10 @@ class Job(models.Model):
     # Filled by the AI: {"required_skills": [...], "nice_to_have_skills": [...], "min_years_experience": n, ...}
     requirements = models.JSONField(default=dict, blank=True)
     embedding = models.JSONField(default=list, blank=True)
+    # Score (0-100) a candidate needs to be shortlisted. Recruiters tune it per job.
+    shortlist_threshold = models.PositiveSmallIntegerField(
+        default=DEFAULT_SHORTLIST_THRESHOLD, validators=[MaxValueValidator(100)]
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -48,6 +58,10 @@ class Job(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def review_floor(self) -> int:
+        return max(0, self.shortlist_threshold - REVIEW_BAND)
 
 
 class Resume(models.Model):
@@ -83,6 +97,17 @@ class Resume(models.Model):
 
     def __str__(self):
         return f"{self.filename} → {self.job}"
+
+    @property
+    def bucket(self) -> str:
+        """shortlisted / review / rejected (by score vs the job's threshold), or failed / pending."""
+        if self.status != self.Status.DONE or self.score is None:
+            return self.status
+        if self.score >= self.job.shortlist_threshold:
+            return "shortlisted"
+        if self.score >= self.job.review_floor:
+            return "review"
+        return "rejected"
 
 
 class AICache(models.Model):
